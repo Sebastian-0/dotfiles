@@ -281,6 +281,19 @@ if [ "$ALLOW_DOCKER" = "1" ]; then
     )
 fi
 
+# Most hosts leave TZ unset and take the zone from the /etc/localtime link.
+HOST_TZ="${TZ:-}"
+if [ -z "$HOST_TZ" ]; then
+    HOST_TZ="$(readlink /etc/localtime 2> /dev/null || true)"
+    case "$HOST_TZ" in
+        *zoneinfo/*) HOST_TZ="${HOST_TZ#*zoneinfo/}" ;;
+        *) HOST_TZ="" ;;
+    esac
+fi
+if [ -n "$HOST_TZ" ]; then
+    DOCKER_ARGS+=(-e "TZ=$HOST_TZ")
+fi
+
 # Forward the host's GLOBAL git identity (not the effective config, which a
 # repo-local [user] could shadow) so bootstrap.sh can mirror it in-container.
 HOST_GIT_NAME="$(git config --global user.name 2>/dev/null || true)"
