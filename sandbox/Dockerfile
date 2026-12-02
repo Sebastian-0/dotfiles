@@ -23,6 +23,8 @@ USER root
 #   - bubblewrap/socat: Claude Code's command sandbox; org remote settings set
 #     sandbox.failIfUnavailable, so claude refuses to start unless both exist.
 #   - tmux/ncurses-term: claude runs in tmux so a shell can open beside it.
+#   - tzdata: without it the TZ that launch.sh passes is ignored and the clock
+#     shows UTC.
 #   - nodejs/npm: needed for claude-code; pulled from NodeSource for a newer
 #     toolchain than ubuntu:24.04's archive (still apt-managed).
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -48,6 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         vim \
         kitty-terminfo \
         tmux \
+        tzdata \
         ncurses-term \
         gnupg \
         ssh \
