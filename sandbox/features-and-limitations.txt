@@ -4,11 +4,8 @@
 - If the .claudesafe folder doesn't exist in your worktree (or its contents differ) the sandbox will be hampered
 
 ## Layering
-- Claude Code's own bubblewrap sandbox does not work in here: docker's default
-  seccomp profile denies unshare(CLONE_NEWUSER) for a uid-1000 process with no
-  effective caps. Every Bash call fails with "No permissions to create new
-  namespace" until it is retried with dangerouslyDisableSandbox. So there is
-  exactly one boundary -- the container -- not two.
+- Claude Code's own sandbox (/sandbox) can't run in the container, so the
+  container is the only boundary.
 - claude runs in tmux; the container lives until the tmux session ends (claude
   and every shell window closed), then --rm tears it down along
   with every background job in it.
