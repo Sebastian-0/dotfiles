@@ -4,6 +4,7 @@ set -euo pipefail
 . utils.sh
 
 ./install_font.sh
+./install_theme.sh
 
 echo "Install tdrop..."
 if ! which tdrop >&/dev/null; then

@@ -1,10 +1,18 @@
 # Configuration file for jupyter-qtconsole.
 
+from pathlib import Path
+
 c = get_config()  # noqa
+
+flavor = "mocha"
+theme = Path.home() / ".config/theme/current_flavor"
+if theme.exists():
+    flavor = theme.read_text().strip()
+
 # c.JupyterWidget.syntax_style = 'solarized-dark'
-c.JupyterWidget.syntax_style = "catppuccin-mocha"
+c.JupyterWidget.syntax_style = f"catppuccin-{flavor}"
 c.JupyterQtConsoleApp.hide_menubar = True
-c.ZMQTerminalInteractiveShell.highlighting_style = "catppuccin-mocha"
+c.ZMQTerminalInteractiveShell.highlighting_style = f"catppuccin-{flavor}"
 c.ZMQTerminalInteractiveShell.true_color = True
 
 c.InteractiveShellApp.matplotlib = "qt"

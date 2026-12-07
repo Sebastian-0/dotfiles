@@ -2,10 +2,10 @@
 
 player_status=$(playerctl status 2> /dev/null)
 
-# Copied from polybar config, currently not possible to pass here without an ugly solution:
-# https://github.com/polybar/polybar/issues/585
-COLOR_DISABLED="#707880"
-COLOR_PRIMARY="#7AA2F7"
+# Polybar can't pass its colors to scripts: https://github.com/polybar/polybar/issues/585
+. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+COLOR_DISABLED="$theme_overlay0"
+COLOR_PRIMARY="$theme_blue"
 
 if [ "$1" = "--play-pause-icon" ]; then
     if [ "$player_status" = "Playing" ]; then
@@ -59,7 +59,7 @@ if [ "$player_status" = "Playing" ]; then
     bef=${meta:0:$progress_chars}
     aft=${meta:$progress_chars}
 
-    echo "%{F#FFFFFF}%{u$COLOR_PRIMARY}%{+u}$bef%{-u}$aft%{F-}"
+    echo "%{F$theme_text}%{u$COLOR_PRIMARY}%{+u}$bef%{-u}$aft%{F-}"
 elif [ "$player_status" = "Paused" ]; then
     if [ -f /tmp/polybar_music ]; then
         echo "%{F$COLOR_DISABLED}$(cat /tmp/polybar_music)%{F-}"

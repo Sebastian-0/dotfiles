@@ -2,9 +2,10 @@
 
 MARKER=/tmp/polybar_long_date_format
 
+. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+COLOR_PRIMARY="$theme_blue"
 # Copied from polybar config, currently not possible to pass here without an ugly solution:
 # https://github.com/polybar/polybar/issues/585
-COLOR_PRIMARY="#7AA2F7"
 POLYBAR_HEIGHT=75
 
 if [ "$1" = "--calendar" ]; then
@@ -30,7 +31,7 @@ if [ "$1" = "--calendar" ]; then
     X_POS="$((X_OFFSET + WIDTH - YAD_WIDTH - 10))"
     Y_POS="$((Y_OFFSET + HEIGHT - YAD_HEIGHT - POLYBAR_HEIGHT - 10))"
 
-    GTK_THEME="Catppuccin-Mocha-Standard-Blue-Dark" yad --calendar \
+    GTK_THEME="$theme_gtk" yad --calendar \
         --undecorated --fixed --close-on-unfocus --no-buttons \
         --width="$YAD_WIDTH" --height="$YAD_HEIGHT" --posx="$X_POS" --posy="$Y_POS" \
         --title="yad-calendar" --show-weeks > /dev/null &
@@ -49,6 +50,6 @@ DATE=""
 if [ -f "$MARKER" ]; then
     DATE="$(date +"%Y-%m-%d %H:%M:%S")"
 else
-    DATE="%{F#afccfa}瑞典 $(TZ='Europe/Stockholm' date +"%H:%M")%{F-} %{F#f2c2c2}中国 $(TZ='Asia/Shanghai' date +"%H:%M")%{F-}"
+    DATE="%{F$theme_lavender}瑞典 $(TZ='Europe/Stockholm' date +"%H:%M")%{F-} %{F$theme_flamingo}中国 $(TZ='Asia/Shanghai' date +"%H:%M")%{F-}"
 fi
 echo "%{F$COLOR_PRIMARY} %{F-} $DATE"
