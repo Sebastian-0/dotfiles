@@ -8,7 +8,7 @@
 # diffs against the last one instead of blocking on a sleep.
 
 # Polybar can't pass its colors to scripts: https://github.com/polybar/polybar/issues/585
-. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+. "$HOME/.config/theme/colors.sh"
 COLOR_PRIMARY="$theme_blue"
 ICON="󰠳"
 

@@ -48,7 +48,7 @@ if [ "$1" = "--launch" ]; then
     sleep 0.2
     rm -f "$STATE_FILE"
 
-    . "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+    . "$HOME/.config/theme/colors.sh"
     stalonetray \
         --config "$HOME/.config/polybar/stalonetrayrc" \
         --background "$theme_base" &

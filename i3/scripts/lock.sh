@@ -24,7 +24,7 @@ theme_base='#1E1E2E'
 theme_text='#CDD6F4'
 theme_red='#F38BA8'
 theme_blue='#89B4FA'
-colors="${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+colors="$HOME/.config/theme/colors.sh"
 if [ -f "$colors" ]; then
     . "$colors"
 fi

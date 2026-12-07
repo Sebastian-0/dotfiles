@@ -2,7 +2,7 @@
 
 MARKER=/tmp/polybar_long_date_format
 
-. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+. "$HOME/.config/theme/colors.sh"
 COLOR_PRIMARY="$theme_blue"
 # Copied from polybar config, currently not possible to pass here without an ugly solution:
 # https://github.com/polybar/polybar/issues/585

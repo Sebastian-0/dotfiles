@@ -3,7 +3,7 @@
 player_status=$(playerctl status 2> /dev/null)
 
 # Polybar can't pass its colors to scripts: https://github.com/polybar/polybar/issues/585
-. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+. "$HOME/.config/theme/colors.sh"
 COLOR_DISABLED="$theme_overlay0"
 COLOR_PRIMARY="$theme_blue"
 
