@@ -7,9 +7,9 @@
 # the previous sample. State is kept in a temp file so each polybar tick simply
 # diffs against the last one instead of blocking on a sleep.
 
-# Copied from polybar config, currently not possible to pass here without an
-# ugly solution: https://github.com/polybar/polybar/issues/585
-COLOR_PRIMARY="#7AA2F7"
+# Polybar can't pass its colors to scripts: https://github.com/polybar/polybar/issues/585
+. "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.sh"
+COLOR_PRIMARY="$theme_blue"
 ICON="󰠳"
 
 render() {

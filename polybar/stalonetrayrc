@@ -1,7 +1,5 @@
 # stalonetray configuration
-# Styled to match Catppuccin Mocha polybar theme
 
-background "#1E1D2F"
 icon_size 24
 kludges force_icons_size
 grow_gravity NE

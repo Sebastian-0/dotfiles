@@ -4,6 +4,7 @@ set -euo pipefail
 . utils.sh
 
 ./install_font.sh
+./install_theme.sh
 
 echo "This script installs i3, assuming you are running Ubuntu or Manjaro!"
 echo ""
@@ -64,27 +65,31 @@ echo "Install rofi themes..."
 if [ ! -f ~/.config/rofi/colors/catppuccin.rasi ]; then
     git clone --depth=1 https://github.com/adi1090x/rofi.git "$tmp/rofi"
     (cd "$tmp/rofi" && ./setup.sh)
-    sed -i 's|@import .*|@import "~/.config/rofi/colors/catppuccin.rasi"|g' ~/.config/rofi/launchers/type-4/shared/colors.rasi
-    sed -i 's|@import .*|@import "~/.config/rofi/colors/catppuccin.rasi"|g' ~/.config/rofi/powermenu/type-1/shared/colors.rasi
     sed -i "s/theme='style-1'/theme='style-3'/g" ~/.config/rofi/powermenu/type-1/powermenu.sh
     sed -i "s|\si3lock|$HOME/.config/i3/scripts/lock.sh|g" ~/.config/rofi/powermenu/type-1/powermenu.sh
 else
     echo "... skipping!"
 fi
+sed -i 's|@import .*|@import "~/.config/theme/rofi.rasi"|g' ~/.config/rofi/launchers/type-4/shared/colors.rasi
+sed -i 's|@import .*|@import "~/.config/theme/rofi.rasi"|g' ~/.config/rofi/powermenu/type-1/shared/colors.rasi
 
-echo "Install GTK theme..."
-if ! compgen -G ~/.local/share/themes/catppuccin*/gtk* >&/dev/null; then
-    (
-        git clone --recurse-submodules https://github.com/catppuccin/gtk "$tmp/gtk"
-        cd "$tmp/gtk"
-        python3 -m venv venv
-        . venv/bin/activate
-        pip install -r requirements.txt
-        python3 install.py mocha blue
-    )
-else
-    echo "... skipping!"
-fi
+echo "Install GTK themes..."
+for flavor in mocha latte; do
+    if ! compgen -G ~/.local/share/themes/catppuccin-"$flavor"-*/gtk* >&/dev/null; then
+        (
+            if [ ! -d "$tmp/gtk" ]; then
+                git clone --recurse-submodules https://github.com/catppuccin/gtk "$tmp/gtk"
+            fi
+            cd "$tmp/gtk"
+            python3 -m venv venv
+            . venv/bin/activate
+            pip install -r requirements.txt
+            python3 install.py "$flavor" blue
+        )
+    else
+        echo "... skipping $flavor!"
+    fi
+done
 
 echo "Configure i3..."
 symlink_config i3

@@ -28,7 +28,7 @@ render() {
     local template
     local missing
 
-    if grep -nvE '^(#.*|[a-z0-9_]+ *= *[A-Za-z0-9#_-]+ *|)$' "$palette" >&2; then
+    if grep -nvE '^(#.*|[a-z0-9_]+ *= *[A-Za-z0-9#_+.-]+ *|)$' "$palette" >&2; then
         echo "The lines above in $palette are not of the form 'key = value'!" >&2
         return 1
     fi

@@ -27,6 +27,28 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+local function catppuccin_opts()
+    local ok, theme = pcall(dofile, vim.fn.expand("~/.config/theme/nvim.lua"))
+    if not ok then
+        theme = {}
+    end
+    return {
+        flavour = theme.flavour,
+        color_overrides = {all = theme.colors},
+        integrations = {
+            telescope = {
+                enabled = true
+                -- style = "nvchad"
+            }
+        }
+        -- custom_highlights = function(colors)
+        --     return {
+        --         CursorColumn = { bg = colors.surface0 }
+        --     }
+        -- end
+    }
+end
+
 -- Load plugins
 require("lazy").setup({
     {"folke/lazy.nvim", commit = "306a055"}, -- main @ 2025-12-17 (after v11.17.5)
@@ -207,19 +229,7 @@ require("lazy").setup({
         commit = "605b460", -- v2.0.0
         name = "catppuccin",
         priority = 1000,
-        opts = {
-            integrations = {
-                telescope = {
-                    enabled = true
-                    -- style = "nvchad"
-                }
-            }
-            -- custom_highlights = function(colors)
-            --     return {
-            --         CursorColumn = { bg = colors.surface0 }
-            --     }
-            -- end
-        }
+        opts = catppuccin_opts
     },
     {
         'nvim-lualine/lualine.nvim',
@@ -517,3 +527,8 @@ require("lazy").setup({
 
 -- Enable theme
 vim.cmd.colorscheme "catppuccin-nvim"
+
+vim.api.nvim_create_user_command("ThemeReload", function()
+    require("catppuccin").setup(catppuccin_opts())
+    vim.cmd.colorscheme "catppuccin-nvim"
+end, {})
