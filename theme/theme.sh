@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-config="${XDG_CONFIG_HOME:-$HOME/.config}"
+config="$HOME/.config"
 out="$config/theme"
 
 list() {
