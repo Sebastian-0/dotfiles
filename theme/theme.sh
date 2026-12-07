@@ -56,6 +56,9 @@ reload() {
 
     # Must be restart: reload does not relaunch polybar
     i3-msg -q restart > /dev/null 2>&1 || true
+    if [ -f ~/.fehbg ]; then
+        sh ~/.fehbg || true
+    fi
 
     for sock in "${XDG_RUNTIME_DIR:-/tmp}"/nvim.*.0; do
         if [ -S "$sock" ]; then
