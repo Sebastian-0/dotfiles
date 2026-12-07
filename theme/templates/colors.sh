@@ -1,0 +1,7 @@
+theme_variant='{{variant}}'
+theme_flavor='{{flavor}}'
+theme_gtk='{{gtk_theme}}'
+theme_base='{{base}}'
+theme_text='{{text}}'
+theme_blue='{{blue}}'
+theme_red='{{red}}'
