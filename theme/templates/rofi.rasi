@@ -1,0 +1,8 @@
+* {
+    background:     {{base}};
+    background-alt: {{surface0}};
+    foreground:     {{text}};
+    selected:       {{blue}};
+    active:         {{green}};
+    urgent:         {{red}};
+}
