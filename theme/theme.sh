@@ -54,12 +54,8 @@ reload() {
 
     pkill -USR1 -x kitty || true
 
-    if pgrep -x i3 > /dev/null; then
-        i3-msg -q reload
-        if pgrep -x polybar > /dev/null; then
-            i3-msg -q "exec --no-startup-id $config/polybar/launch.sh"
-        fi
-    fi
+    # Must be restart: reload does not relaunch polybar
+    i3-msg -q restart > /dev/null 2>&1 || true
 
     for sock in "${XDG_RUNTIME_DIR:-/tmp}"/nvim.*.0; do
         if [ -S "$sock" ]; then
