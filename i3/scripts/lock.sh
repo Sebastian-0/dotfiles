@@ -20,11 +20,20 @@ convert "$screenshot" "$icon" -gravity center -composite "$screenshot"
 # WRONG='#880000bb'
 # VERIFYING='#00564dE6'
 
-DARK='#1E1D2FE6'
+theme_base='#1E1E2E'
+theme_text='#CDD6F4'
+theme_red='#F38BA8'
+theme_blue='#89B4FA'
+colors="$HOME/.config/theme/colors.sh"
+if [ -f "$colors" ]; then
+    . "$colors"
+fi
+
+DARK="${theme_base}E6"
 BLANK='#00000000'
-TEXT='#D9E0EEE6'
-WRONG='#A54242E6'
-VERIFYING='#7AA2F7E6'
+TEXT="${theme_text}E6"
+WRONG="${theme_red}E6"
+VERIFYING="${theme_blue}E6"
 
 i3lock \
     --verif-text="" \
