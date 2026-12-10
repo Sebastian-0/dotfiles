@@ -60,6 +60,9 @@ Run `/code-review` for it, on Opus, rather than a hand-rolled review agent.
 Relay the findings, fix what we agree on, then push, and note in the PR body
 that it was reviewed.
 
+Before that review, run the `simplify-after-change` skill on the stage's work,
+so the review sees the code with what the change made redundant removed
+
 Not every review finding is worth fixing. For each one, name the input that
 would actually reach it -- if that is a case this system will never see, leave
 it and say so. An edge case that cannot occur is not worth the complexity of
