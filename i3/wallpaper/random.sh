@@ -17,6 +17,14 @@ fi
 # target="nasa"
 target="Ghibli"
 
+colors="$HOME/.config/theme/colors.sh"
+if [ -f "$colors" ]; then
+    . "$colors"
+    if [ -d "$theme_wallpaper" ]; then
+        target="$theme_wallpaper"
+    fi
+fi
+
 while true; do
     images=($(find "$target" | shuf))
     for img in "${images[@]}"; do

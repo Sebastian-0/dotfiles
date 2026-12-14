@@ -1,6 +1,7 @@
 theme_variant='{{variant}}'
 theme_flavor='{{flavor}}'
 theme_gtk='{{gtk_theme}}'
+theme_wallpaper='{{wallpaper}}'
 
 theme_rosewater='{{rosewater}}'
 theme_flamingo='{{flamingo}}'

@@ -49,6 +49,7 @@ render() {
 reload() {
     local sock
     local btop="$config/btop/btop.conf"
+    local wallpaper="$config/i3/wallpaper/random.sh"
 
     . "$out/colors.sh"
 
@@ -56,7 +57,13 @@ reload() {
 
     # Must be restart: reload does not relaunch polybar
     i3-msg -q restart > /dev/null 2>&1 || true
-    if [ -f ~/.fehbg ]; then
+    if pkill -f "$wallpaper"; then
+        # random.sh refuses to start while the old instance is still exiting
+        while pgrep -f "$wallpaper" > /dev/null; do
+            sleep 0.1
+        done
+        setsid "$wallpaper" > /dev/null 2>&1 &
+    elif [ -f ~/.fehbg ]; then
         sh ~/.fehbg || true
     fi
 
