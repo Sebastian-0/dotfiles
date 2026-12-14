@@ -19,6 +19,7 @@
 #   claudesafe --shell               # drop to bash inside the container
 #   claudesafe --fresh               # use a per-session ~/.claude volume
 #   claudesafe --rebuild             # force rebuild of the image
+#   claudesafe --no-build            # run the last built image, skipping all builds
 #   claudesafe --ssh-unlock          # create/unlock the optional sandbox SSH key, then exit
 #   claudesafe --strict              # block everything but Claude Code's own endpoints
 #   claudesafe --allow-docker        # expose the host Docker socket (DANGEROUS)
@@ -45,6 +46,7 @@ GH_VOLUME_BASE="claude-gh"
 SHELL_MODE=0
 FRESH=0
 REBUILD=0
+NO_BUILD=0
 SSH_UNLOCK=0
 STRICT=0
 ALLOW_DOCKER=0
@@ -57,6 +59,7 @@ while [ $# -gt 0 ]; do
         --shell) SHELL_MODE=1 ;;
         --fresh) FRESH=1 ;;
         --rebuild) REBUILD=1 ;;
+        --no-build) NO_BUILD=1 ;;
         --ssh-unlock) SSH_UNLOCK=1 ;;
         --strict) STRICT=1 ;;
         --allow-docker) ALLOW_DOCKER=1 ;;
@@ -180,7 +183,9 @@ export DOCKER_BUILDKIT=1
 #   - .claudesafe/Dockerfile: built locally; the resulting image is the base.
 #   - neither: default to ubuntu:24.04.
 # The claudesafe layer (sandbox/Dockerfile) is then built on top of BASE.
-if [ -f "$BASE_SCRIPT" ]; then
+if [ "$NO_BUILD" = "1" ]; then
+    BASE=""
+elif [ -f "$BASE_SCRIPT" ]; then
     log_info "resolving base image via $BASE_SCRIPT..."
     BASE_OUTPUT="$(cd "$WORKSPACE_SRC" && bash "$BASE_SCRIPT")"
     BASE="$(printf '%s\n' "$BASE_OUTPUT" | awk 'NF{line=$0} END{print line}')"
@@ -208,14 +213,22 @@ if [ -f "$USER_DOCKERFILE" ] || [ -f "$BASE_SCRIPT" ]; then
 else
     RUN_IMAGE="claude-sandbox:default-uid${HOST_UID}"
 fi
-log_info "building claudesafe layer $RUN_IMAGE on top of $BASE..."
-docker build $NO_CACHE \
-    --build-arg "BASE=$BASE" \
-    --build-arg "HOST_UID=$HOST_UID" \
-    --build-arg "HOST_GID=$HOST_GID" \
-    --build-arg "SANDBOX_USER=$SANDBOX_USER" \
-    -t "$RUN_IMAGE" \
-    "$SANDBOX_DIR"
+if [ "$NO_BUILD" = "1" ]; then
+    if ! docker image inspect "$RUN_IMAGE" > /dev/null 2>&1; then
+        log_error "--no-build: image $RUN_IMAGE does not exist yet"
+        exit 1
+    fi
+    log_info "--no-build: running existing image $RUN_IMAGE"
+else
+    log_info "building claudesafe layer $RUN_IMAGE on top of $BASE..."
+    docker build $NO_CACHE \
+        --build-arg "BASE=$BASE" \
+        --build-arg "HOST_UID=$HOST_UID" \
+        --build-arg "HOST_GID=$HOST_GID" \
+        --build-arg "SANDBOX_USER=$SANDBOX_USER" \
+        -t "$RUN_IMAGE" \
+        "$SANDBOX_DIR"
+fi
 
 # The project is mounted at its host path; these would cover the
 # container's own mounts.

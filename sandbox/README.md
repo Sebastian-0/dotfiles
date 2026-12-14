@@ -123,6 +123,7 @@ claudesafe                           # interactive Claude in $PWD
 claudesafe --shell                   # drop to bash inside the container
 claudesafe --fresh                   # ephemeral ~/.claude volume
 claudesafe --rebuild                 # rebuild the image
+claudesafe --no-build                # run the last built image, skip all builds
 claudesafe --strict                  # only Claude Code's own endpoints reach out
 claudesafe --allow-docker            # expose the host Docker socket (DANGEROUS)
 claudesafe --allow-bypass            # skip all permission checks
