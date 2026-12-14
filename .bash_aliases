@@ -27,6 +27,9 @@ if which nvim >&/dev/null; then
     VISUAL=nvim
     alias vi='nvim'
     alias vim='nvim'
+    alias vis="nvim --cmd 'let g:auto_session_enabled = v:false'"
+    alias vims="nvim --cmd 'let g:auto_session_enabled = v:false'"
+    alias nvims="nvim --cmd 'let g:auto_session_enabled = v:false'"
 elif which vim >&/dev/null; then
     EDITOR=vim
     VISUAL=vim
