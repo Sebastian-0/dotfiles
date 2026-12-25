@@ -33,7 +33,7 @@
   binaries. No real container run has confirmed it boots and connects.
 
 ## State and config
-- /workspace/claude-host is not itself a mount -- only the individual entries
+- /workspace/agent-host is not itself a mount -- only the individual entries
   (settings.json, CLAUDE.md, skills, plugins, hooks, statusline) are ro binds.
   The directory is writable, so files can be created there, but they are
   ephemeral and nothing links them in.
@@ -66,6 +66,13 @@
   a permission prompt nobody is there to answer.
 
 
+- opensafe: the opencode config dir in the container is not a volume, so
+  settings opencode writes there (e.g. from its settings dialog) are lost, or
+  fail with EROFS for the read-only items like cli.json.
+- opensafe has only been exercised with a stub docker; no real container run
+  has confirmed opencode starts and logs in.
+
+
 # Features
 
 ## Isolation
@@ -74,8 +81,8 @@
   no sync step. Works whether or not $PWD is a git repo.
 - Default-deny egress firewall applied at boot from allowlist.txt, which is
   mounted fresh each run -- adding a domain needs no rebuild.
-- The firewall self-verifies before claude starts (example.com must fail,
-  api.anthropic.com must succeed, and under --strict github.com must fail), so a
+- The firewall self-verifies before the agent starts (example.com must fail,
+  the agent's AGENT_CHECK_URL must succeed, and under --strict github.com must fail), so a
   ruleset that silently did not apply fails closed.
 - Three egress tiers: --strict (Claude Code's own endpoints only), default
   (baseline + allowlist + GitHub's published ranges), --allow-full-internet.

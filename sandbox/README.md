@@ -1,9 +1,11 @@
-# `claudesafe` -- sandboxed Claude Code
+# `claudesafe` -- sandboxed Claude Code (and opencode)
 
 Run Claude Code in a Docker container so it can install packages, run scripts,
 and edit files freely -- without the host being at risk. The session starts in
 auto mode, so genuinely risky calls still surface; pass `--allow-bypass` to skip
 permission checks entirely.
+
+`opensafe` runs [opencode](#opencode-opensafe) in the same sandbox instead.
 
 ## What it does
 
@@ -24,7 +26,7 @@ permission checks entirely.
   make one yourself (`cp -r`, `git worktree`, etc.) and `cd` there first.
 - Mounts individual items from your host `~/.claude/` (settings.json,
   CLAUDE.md, statusline-command.sh, skills, plugins, agents, commands)
-  read-only at `/workspace/claude-host/` and symlinks them into the
+  read-only at `/workspace/agent-host/` and symlinks them into the
   container's `~/.claude/` so behavior matches your host Claude.
 - Mounts `~/.claude/projects/<project>` read-write, so Claude's memory and
   sessions for the current folder are shared with the host.
@@ -106,11 +108,11 @@ Three ways to supply the base:
 ## Install
 
 ```bash
-./install.sh            # symlinks launch.sh to ~/.local/bin/claudesafe
+./install.sh            # symlinks launch.sh to ~/.local/bin/{claudesafe,opensafe}
 ```
 
 This also installs bash completion for the flags (as
-`~/.local/share/bash-completion/completions/claudesafe`); it scrapes them from
+`~/.local/share/bash-completion/completions/{claudesafe,opensafe}`); it scrapes them from
 `launch.sh`'s usage header, so new flags complete on their own.
 
 Open a new shell (or `source ~/.bashrc`). The first `claudesafe` invocation
@@ -129,6 +131,7 @@ claudesafe --allow-docker            # expose the host Docker socket (DANGEROUS)
 claudesafe --allow-bypass            # skip all permission checks
 claudesafe --allow-full-internet     # skip the firewall (DANGEROUS)
 claudesafe -p "do the thing"         # unrecognized args go to `claude`
+opensafe                             # interactive opencode, same flags
 ```
 
 Claude runs in tmux with the prefix `C-Space`: `C-Space c` opens a shell in
@@ -201,6 +204,35 @@ re-enter with `--strict` for the part where Claude chews on untrusted input.
 `--strict` and `--allow-full-internet` are mutually exclusive; `--allow-docker`
 is allowed but warned about, since the host daemon can undo the whole thing.
 
+## opencode (`opensafe`)
+
+`opensafe` is `launch.sh` under another name: same image (it has both agents),
+same flags, firewall, gh volume and SSH key. What differs:
+
+- Config: items from `~/.config/opencode/` (`opencode.json(c)`, `AGENTS.md`,
+  `rules.md`, `cli.json`, `skills`, `agents`, `commands`, `plugins`) are
+  mounted read-only and linked into the container's `~/.config/opencode/`.
+  `service.json` is not: it holds the host service's password.
+- State: the `opencode-data` volume at `~/.local/share/opencode` holds the
+  login and the session database. Log in to OpenCode Zen with `/connect` on
+  first run. Sessions are not shared with the host: its database holds every
+  project's sessions and its login, and the host service keeps it open. To
+  move one session in, export it into the project folder and import it in the
+  container (the reverse works the same way); delete the file afterwards, it
+  holds the whole conversation:
+
+  ```bash
+  opencode session export ses_xxxx > session.json   # on the host, in $PWD
+  opensafe --shell
+  opencode session import session.json              # in the container
+  ```
+- Permissions: opencode has no auto mode, so the image's
+  `/etc/opencode/opencode.json` allows every action. It loads after your own
+  config, so its rule wins; `--allow-bypass` changes nothing.
+- Firewall baseline and `--strict`: `opencode.ai` (Zen, login, updates),
+  `models.dev` (model catalog), `registry.npmjs.org`.
+- Non-interactive: `opensafe run "..."` skips tmux.
+
 ## Customizing the allowlist
 
 Edit `allowlist.txt`. One domain per line. No rebuild needed -- the file is
@@ -219,7 +251,7 @@ ignore the file and allow only Claude Code's endpoints, use `--strict`.
 - `~/.config/gh` (the sandbox uses its own `gh` identity in `claude-gh`)
 - `~/.ssh` and your personal SSH key (the sandbox uses its own dedicated key;
   only that key's agent socket is forwarded in, never any key material)
-- Anything outside `$PWD` and the read-only claude-host mounts
+- Anything outside `$PWD` and the read-only agent-host mounts
 - The Docker socket (no docker-in-docker) unless `--allow-docker` is passed
 - Clipboard text. Clipboard *images* are readable, see Usage
 

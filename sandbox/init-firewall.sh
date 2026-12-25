@@ -3,9 +3,10 @@
 # Differences:
 #   - Domain allowlist is read from /etc/allowlist.txt (mounted from the host)
 #     so it can be edited without rebuilding the image.
-#   - Keeps a small hardcoded baseline (Anthropic API + GitHub meta ranges)
-#     so the container is usable even if the allowlist file is missing.
-#   - SANDBOX_STRICT=1 drops everything but the baseline: no allowlist, no
+#   - Keeps a small baseline (the agent's own endpoints from its profile +
+#     GitHub meta ranges) so the container is usable even if the allowlist
+#     file is missing.
+#   - --strict drops everything but the baseline: no allowlist, no
 #     GitHub ranges, no outbound SSH, no host network, DNS only to the
 #     container's own resolvers, and IPv6 shut off.
 set -euo pipefail
@@ -15,7 +16,27 @@ LOG_PREFIX=firewall
 . /usr/local/lib/log.sh
 
 ALLOWLIST_FILE="${ALLOWLIST_FILE:-/etc/allowlist.txt}"
-STRICT="${SANDBOX_STRICT:-0}"
+# Arguments, not env vars: sudo clears the environment.
+# Usage: init-firewall.sh <agent> [--strict]
+# Runs as root, so the agent name must not reach the path unchecked.
+AGENT="${1:-}"
+AGENT_PROFILE="/usr/local/lib/sandbox-agents/$AGENT.sh"
+case "$AGENT" in
+    "" | *[!a-z]*)
+        log_error "invalid agent name: '$AGENT'"
+        exit 1
+        ;;
+esac
+if [ ! -f "$AGENT_PROFILE" ]; then
+    log_error "unknown agent: '$AGENT'"
+    exit 1
+fi
+. "$AGENT_PROFILE"
+
+STRICT=0
+if [ "${2:-}" = "--strict" ]; then
+    STRICT=1
+fi
 
 # DNS to an arbitrary server is itself a way to send data out, so strict mode
 # pins it to the resolvers the container is configured to use.
@@ -74,7 +95,7 @@ fi
 
 # DNS + localhost + SSH (SSH is allowed so that git-over-ssh works; remove
 # the two SSH lines if you want to block it). Strict mode allows neither --
-# SSH reaches any host, and Claude Code never needs it.
+# SSH reaches any host, and the agent never needs it.
 if [ "$STRICT" = "1" ]; then
     allow_strict_dns
 else
@@ -105,19 +126,6 @@ else
     fi
 fi
 
-# Baseline domains: what Claude Code itself talks to (API, OAuth login,
-# telemetry, the registry it updates from). In strict mode, the only ones
-# allowed; otherwise $ALLOWLIST_FILE adds to them.
-baseline=(
-    "api.anthropic.com"
-    "console.anthropic.com"
-    "claude.ai"
-    "statsig.anthropic.com"
-    "statsig.com"
-    "sentry.io"
-    "registry.npmjs.org"
-)
-
 extra=()
 if [ "$STRICT" = "1" ]; then
     log_info "strict mode -- ignoring $ALLOWLIST_FILE"
@@ -132,7 +140,9 @@ else
     log_warn "no $ALLOWLIST_FILE found; using baseline only"
 fi
 
-for domain in "${baseline[@]}" "${extra[@]}"; do
+# AGENT_DOMAINS is what the agent itself talks to. In strict mode, the only
+# domains allowed; otherwise $ALLOWLIST_FILE adds to them.
+for domain in "${AGENT_DOMAINS[@]}" "${extra[@]}"; do
     log_info "resolving $domain..."
     ips=$(dig +noall +answer +time=3 +tries=1 A "$domain" | awk '$4 == "A" {print $5}')
     if [ -z "$ips" ]; then
@@ -147,7 +157,7 @@ for domain in "${baseline[@]}" "${extra[@]}"; do
 done
 
 # Let container talk to its own host network (docker bridge gateway). Strict
-# mode leaves it out; Claude Code needs nothing there.
+# mode leaves it out; the agent needs nothing there.
 if [ "$STRICT" = "1" ]; then
     log_info "strict mode -- not allowing the host network"
 else
@@ -176,13 +186,13 @@ fi
 log_info "firewall configuration complete"
 
 # Quick sanity check: confirm we're blocking the obvious stuff and allowing
-# api.anthropic.com (the one thing that MUST work for Claude to talk to its API).
+# the agent's check URL (the one thing that MUST work for it to reach its model).
 if curl --connect-timeout 5 -sS https://example.com > /dev/null 2>&1; then
     log_error "firewall verification failed -- reached https://example.com"
     exit 1
 fi
-if ! curl --connect-timeout 5 -sS https://api.anthropic.com > /dev/null 2>&1; then
-    log_error "firewall verification failed -- could not reach https://api.anthropic.com"
+if ! curl --connect-timeout 5 -sS "$AGENT_CHECK_URL" > /dev/null 2>&1; then
+    log_error "firewall verification failed -- could not reach $AGENT_CHECK_URL"
     exit 1
 fi
 # github.com is allowed in every non-strict run (the meta ranges), so reaching

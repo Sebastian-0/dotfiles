@@ -1,17 +1,20 @@
 #!/bin/bash
 # Container entrypoint. Runs as `node`.
 #   1. Apply the firewall (via passwordless sudo), unless --allow-full-internet.
-#   2. Link host ~/.claude items from /workspace/claude-host/ into
-#      /home/node/.claude/ so Claude Code picks up the host's
+#   2. Link host config items from /workspace/agent-host/ into the agent's
+#      config dir (e.g. ~/.claude/) so it picks up the host's
 #      skills/settings/CLAUDE.md.
-#   3. Hand off to `claude` in tmux (or a shell if SANDBOX_SHELL=1).
+#   3. Hand off to the agent in tmux (or a shell if SANDBOX_SHELL=1).
 set -euo pipefail
 
 LOG_PREFIX=sandbox
 . /usr/local/lib/log.sh
 
-CLAUDE_HOST=/workspace/claude-host
-CLAUDE_DIR="$HOME/.claude"
+AGENT="${SANDBOX_AGENT:-claude}"
+. "/usr/local/lib/sandbox-agents/$AGENT.sh"
+
+AGENT_HOST=/workspace/agent-host
+CONFIG_DIR="$HOME/$AGENT_CONFIG_DIR"
 # The project is mounted at its host path, which launch.sh also makes the
 # working directory (-w); remember it before the steps below move around.
 PROJECT="$PWD"
@@ -22,12 +25,16 @@ if [ "${SANDBOX_ALLOW_FULL_INTERNET:-0}" = "1" ]; then
     log_info "--allow-full-internet -- skipping the firewall, all egress is open"
 else
     log_info "applying firewall..."
-    sudo /usr/local/bin/init-firewall.sh
+    FIREWALL_ARGS=("$AGENT")
+    if [ "${SANDBOX_STRICT:-0}" = "1" ]; then
+        FIREWALL_ARGS+=(--strict)
+    fi
+    sudo /usr/local/bin/init-firewall.sh "${FIREWALL_ARGS[@]}"
 fi
 
-mkdir -p "$CLAUDE_DIR"
+mkdir -p "$CONFIG_DIR"
 
-# Link host-authored config from the read-only claude-host mount. `ln -sfn`
+# Link host-authored config from the read-only agent-host mount. `ln -sfn`
 # replaces any existing symlink so re-runs stay in sync with the host, but
 # doesn't clobber real files the user may have placed in the named volume.
 link_if_present() {
@@ -44,14 +51,9 @@ link_if_present() {
     fi
 }
 
-link_if_present "$CLAUDE_HOST/settings.json" "$CLAUDE_DIR/settings.json"
-link_if_present "$CLAUDE_HOST/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md"
-link_if_present "$CLAUDE_HOST/statusline-command.sh" "$CLAUDE_DIR/statusline-command.sh"
-link_if_present "$CLAUDE_HOST/skills" "$CLAUDE_DIR/skills"
-link_if_present "$CLAUDE_HOST/plugins" "$CLAUDE_DIR/plugins"
-link_if_present "$CLAUDE_HOST/agents" "$CLAUDE_DIR/agents"
-link_if_present "$CLAUDE_HOST/commands" "$CLAUDE_DIR/commands"
-link_if_present "$CLAUDE_HOST/hooks" "$CLAUDE_DIR/hooks"
+for item in "${AGENT_CONFIG_ITEMS[@]}"; do
+    link_if_present "$AGENT_HOST/$item" "$CONFIG_DIR/$item"
+done
 
 # Mirror the host's global git identity (forwarded by launch.sh). Written
 # global, so a repo-local [user] still overrides it -- same as on the host.
@@ -94,38 +96,19 @@ if [ "${SANDBOX_SHELL:-0}" = "1" ]; then
     exec bash
 fi
 
-# Auto mode by default, so a destructive call still surfaces instead of running
-# silently. --allow-dangerously-skip-permissions makes bypass available to
-# switch to mid-session without enabling it up front.
-PERMISSION_ARGS=(--permission-mode auto)
-if [ "${SANDBOX_ALLOW_BYPASS:-0}" = "1" ]; then
-    log_info "--allow-bypass -- starting with all permission checks off"
-    PERMISSION_ARGS=(--allow-dangerously-skip-permissions --dangerously-skip-permissions)
+agent_command "$@"
+
+# Non-interactive output is meant for a pipe or a script; tmux would swallow it.
+if ! [ -t 0 ] || ! [ -t 1 ] || agent_is_noninteractive "$@"; then
+    exec "${AGENT_CMD[@]}"
 fi
 
-CLAUDE_ARGS=(
-    "${PERMISSION_ARGS[@]}"
-    --append-system-prompt "You are running in a sandboxed VM. You are running Ubuntu. Install missing software!"
-    "$@"
-)
-
-# --print output is meant for a pipe or a script; tmux would swallow it.
-USE_TMUX=1
-[ -t 0 ] && [ -t 1 ] || USE_TMUX=0
-for arg in "$@"; do
-    case "$arg" in
-        -p | --print) USE_TMUX=0 ;;
-    esac
-done
-if [ "$USE_TMUX" = "0" ]; then
-    exec claude "${CLAUDE_ARGS[@]}"
-fi
-
-# Claude runs in the first tmux window; C-Space c opens a shell next to it.
+# The agent runs in the first tmux window; C-Space c opens a shell next to it.
 export CLAUDESAFE_LAST_SCREEN=/tmp/claudesafe-last-screen
+export CLAUDESAFE_LAUNCHER="$AGENT_LAUNCHER"
 status=0
 tmux -f /etc/claudesafe/tmux.conf new-session -s "$(basename "$PROJECT")" \
-    /usr/local/bin/run-claude.sh "${CLAUDE_ARGS[@]}" || status=$?
+    /usr/local/bin/run-agent.sh "${AGENT_CMD[@]}" || status=$?
 if [ -s "$CLAUDESAFE_LAST_SCREEN" ]; then
     cat "$CLAUDESAFE_LAST_SCREEN"
 fi

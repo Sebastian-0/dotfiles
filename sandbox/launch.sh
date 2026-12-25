@@ -1,11 +1,14 @@
 #!/bin/bash
-# `claudesafe` -- launch Claude Code in the sandbox container.
+# `claudesafe` / `opensafe` -- launch Claude Code or opencode in the sandbox.
+#
+# The name it is invoked by picks the agent; both take the same flags.
 #
 # Bind-mounts the current directory ($PWD) at the same path inside the
 # container, so paths and project memories match the host. Claude runs in
-# auto mode, so it still classifies each tool call; the firewall +
-# named-volume ~/.claude + container isolation bound the blast radius.
-# Files Claude creates/edits land directly in $PWD on the host.
+# auto mode, so it still classifies each tool call; opencode has no such mode
+# and is allowed everything. The firewall + named state volume + container
+# isolation bound the blast radius. Files the agent creates/edits land
+# directly in $PWD on the host.
 #
 # Per-project customization:
 #   .claudesafe/Dockerfile        # built first; becomes the BASE for the claudesafe layer
@@ -15,15 +18,16 @@
 # Dockerfile and base-image.sh are mutually exclusive; base-image.sh wins if both exist.
 #
 # Usage:
-#   claudesafe [<claude args>]       # unrecognized args go to claude
+#   claudesafe [<claude args>]       # unrecognized args go to the agent
+#   opensafe [<opencode args>]       # the same, running opencode
 #   claudesafe --shell               # drop to bash inside the container
-#   claudesafe --fresh               # use a per-session ~/.claude volume
+#   claudesafe --fresh               # use a per-session agent state volume
 #   claudesafe --rebuild             # force rebuild of the image
 #   claudesafe --no-build            # run the last built image, skipping all builds
 #   claudesafe --ssh-unlock          # create/unlock the optional sandbox SSH key, then exit
-#   claudesafe --strict              # block everything but Claude Code's own endpoints
+#   claudesafe --strict              # block everything but the agent's own endpoints
 #   claudesafe --allow-docker        # expose the host Docker socket (DANGEROUS)
-#   claudesafe --allow-bypass        # run Claude with all permission checks off
+#   claudesafe --allow-bypass        # run Claude with all permission checks off (opencode always is)
 #   claudesafe --allow-full-internet # skip the firewall entirely (DANGEROUS)
 #   claudesafe --help                # print this header
 set -euo pipefail
@@ -33,14 +37,20 @@ set -euo pipefail
 SCRIPT="$(readlink -f "$0")"
 SANDBOX_DIR="$(dirname "$SCRIPT")"
 
-LOG_PREFIX=claudesafe
+case "$(basename "$0")" in
+    opensafe) AGENT=opencode ;;
+    *) AGENT=claude ;;
+esac
+. "$SANDBOX_DIR/agents/$AGENT.sh"
+
+LOG_PREFIX="$AGENT_LAUNCHER"
 . "$SANDBOX_DIR/log.sh"
 
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 SANDBOX_USER="ubuntu"
 CONTAINER_HOME="/home/$SANDBOX_USER"
-VOLUME_BASE="claude-home"
+VOLUME_BASE="$AGENT_STATE_VOLUME"
 GH_VOLUME_BASE="claude-gh"
 
 SHELL_MODE=0
@@ -52,7 +62,7 @@ STRICT=0
 ALLOW_DOCKER=0
 ALLOW_BYPASS=0
 ALLOW_FULL_INTERNET=0
-CLAUDE_ARGS=()
+AGENT_ARGS=()
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -65,7 +75,7 @@ while [ $# -gt 0 ]; do
         --allow-docker) ALLOW_DOCKER=1 ;;
         --allow-bypass) ALLOW_BYPASS=1 ;;
         --allow-full-internet) ALLOW_FULL_INTERNET=1 ;;
-        # Caught here so a typo reports this instead of reaching claude,
+        # Caught here so a typo reports this instead of reaching the agent,
         # which rejects it with an unrelated error.
         --allow-*)
             log_error "unknown capability flag: $1"
@@ -73,7 +83,7 @@ while [ $# -gt 0 ]; do
             ;;
         --)
             shift
-            CLAUDE_ARGS+=("$@")
+            AGENT_ARGS+=("$@")
             break
             ;;
         -h | --help)
@@ -82,7 +92,7 @@ while [ $# -gt 0 ]; do
             awk 'NR > 2 && !/^#/ { exit } NR > 2' "$SCRIPT"
             exit 0
             ;;
-        *) CLAUDE_ARGS+=("$1") ;;
+        *) AGENT_ARGS+=("$1") ;;
     esac
     shift
 done
@@ -240,9 +250,9 @@ case "$WORKSPACE_SRC" in
 esac
 log_info "mounting $WORKSPACE_SRC at the same path (changes hit the real folder)"
 
-# Named volumes for ~/.claude and ~/.config/gh. --fresh gives a unique volume
+# Named volumes for the agent's state and ~/.config/gh. --fresh gives a unique volume
 # per session so state doesn't persist or collide with parallel containers.
-# The gh volume is kept separate from claude-home so wiping one doesn't lose
+# The gh volume is kept separate from the agent's so wiping one doesn't lose
 # the other (auth tokens vs. session/cache state have independent lifecycles).
 if [ "$FRESH" = "1" ]; then
     STAMP="$(date +%s)-$$"
@@ -261,17 +271,18 @@ DOCKER_ARGS=(
     --cap-add=NET_RAW
     -v "$WORKSPACE_SRC:$WORKSPACE_SRC"
     -w "$WORKSPACE_SRC"
-    -v "$VOLUME:$CONTAINER_HOME/.claude"
+    -v "$VOLUME:$CONTAINER_HOME/$AGENT_STATE_DIR"
     -v "$GH_VOLUME:$CONTAINER_HOME/.config/gh"
     -v "$SANDBOX_DIR/allowlist.txt:/etc/allowlist.txt:ro"
     -e "TERM=${TERM:-xterm-256color}"
+    -e "SANDBOX_AGENT=$AGENT"
     -e "SANDBOX_ALLOW_BYPASS=$ALLOW_BYPASS"
     -e "SANDBOX_ALLOW_FULL_INTERNET=$ALLOW_FULL_INTERNET"
     -e "SANDBOX_STRICT=$STRICT"
 )
 
 if [ "$STRICT" = "1" ]; then
-    log_info "--strict -- egress limited to Claude Code's own endpoints"
+    log_info "--strict -- egress limited to $AGENT's own endpoints"
 fi
 
 # Unfiltered egress gives a prompt injection somewhere to send the repo.
@@ -344,21 +355,16 @@ if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     esac
 fi
 
-# Claude's memory and sessions for this project, shared with the host. Created
-# first, or docker creates it as root.
-PROJECT_SLUG="${WORKSPACE_SRC//[^A-Za-z0-9]/-}"
-HOST_PROJECT_DIR="$HOME/.claude/projects/$PROJECT_SLUG"
-mkdir -p "$HOST_PROJECT_DIR"
-DOCKER_ARGS+=(-v "$HOST_PROJECT_DIR:$CONTAINER_HOME/.claude/projects/$PROJECT_SLUG")
+agent_host_mounts
 
-# Mount individual host ~/.claude items read-only into /workspace/claude-host/.
-# bootstrap.sh links these into the named volume at $HOME/.claude.
+# Mount individual host config items read-only into /workspace/agent-host/.
+# bootstrap.sh links these into the agent's config dir.
 # Docker follows host-side symlinks at mount time, so ~/.claude/skills (a
 # symlink to the dotfiles ai_shared/skills) resolves to the real directory.
-for item in settings.json CLAUDE.md statusline-command.sh skills plugins agents commands hooks; do
-    src="$HOME/.claude/$item"
+for item in "${AGENT_CONFIG_ITEMS[@]}"; do
+    src="$AGENT_HOST_CONFIG/$item"
     if [ -e "$src" ]; then
-        DOCKER_ARGS+=(-v "$src:/workspace/claude-host/$item:ro")
+        DOCKER_ARGS+=(-v "$src:/workspace/agent-host/$item:ro")
     fi
 done
 
@@ -395,19 +401,21 @@ else
     fi
 fi
 
-# Credentials live in the claude-home named volume (written by `claude login`
-# inside the container) and are shared across all containers using that volume.
-# We deliberately do NOT bind-mount the host's ~/.claude/.credentials.json so
-# the host token stays out of the container's reach.
+# Credentials live in the agent's state volume (written by logging in inside
+# the container) and are shared across all containers using that volume.
+# We deliberately do NOT bind-mount the host's credentials (e.g.
+# ~/.claude/.credentials.json) so the host token stays out of the container's
+# reach.
 #
 # Same pattern for GitHub: the claude-gh volume holds ~/.config/gh (written by
 # `gh auth login` inside the container). The host's gh config is never
 # exposed; the sandbox's gh token is its own identity, revocable separately.
 
-# Pass API key through if set (overrides OAuth).
-if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-    DOCKER_ARGS+=(-e "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY")
-fi
+for name in "${AGENT_ENV[@]}"; do
+    if [ -n "${!name:-}" ]; then
+        DOCKER_ARGS+=(-e "$name=${!name}")
+    fi
+done
 
 if [ "$SHELL_MODE" = "1" ]; then
     DOCKER_ARGS+=(-e "SANDBOX_SHELL=1")
@@ -429,4 +437,4 @@ fi
 
 log_info "starting container ($RUN_IMAGE)..."
 exec docker run "${DOCKER_ARGS[@]}" "$RUN_IMAGE" \
-    /usr/local/bin/bootstrap.sh "${CLAUDE_ARGS[@]}"
+    /usr/local/bin/bootstrap.sh "${AGENT_ARGS[@]}"
