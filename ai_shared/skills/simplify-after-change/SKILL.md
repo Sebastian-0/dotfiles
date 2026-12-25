@@ -1,6 +1,7 @@
 ---
 name: simplify-after-change
 description: After a change lands in a stage of work, find and remove code elsewhere in the repo that the change made unnecessary — earlier workarounds, guards, special cases, duplicate tokens or helpers that assumed the old state. Use at the end of every stage, before /code-review, or when asked "what can we drop now?" / "does this make anything redundant?".
+context: fork
 ---
 
 A change often makes something true that wasn't before: a resource is always loaded, a value always present, a rule handled in one place. Code written for the old state then lingers. It lives outside the diff, so a diff review never sees it. This skill finds it.

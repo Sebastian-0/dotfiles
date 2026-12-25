@@ -60,8 +60,16 @@ Run `/code-review` for it, on Opus, rather than a hand-rolled review agent.
 Relay the findings, fix what we agree on, then push, and note in the PR body
 that it was reviewed.
 
-Before that review, run the `simplify-after-change` skill on the stage's work,
-so the review sees the code with what the change made redundant removed
+Before that review, clean up the stage's work in two passes, so the review
+sees the final code:
+
+1. Run the `simplify-after-change` skill to remove code elsewhere in the repo
+   that the change made redundant.
+2. Run `/simplify` on the whole branch (`git diff <base>...HEAD`, where the base
+   is the PR's target branch), then check its edits with `git diff` and commit
+   them separately.
+
+Neither pass is a review, so the one-review-per-stage rule is unaffected.
 
 Not every review finding is worth fixing. For each one, name the input that
 would actually reach it -- if that is a case this system will never see, leave
