@@ -215,7 +215,17 @@ same flags, firewall, gh volume and SSH key. What differs:
   `service.json` is not: it holds the host service's password.
 - State: the `opencode-data` volume at `~/.local/share/opencode` holds the
   login and the session database. Log in to OpenCode Zen with `/connect` on
-  first run. Sessions are not shared with the host.
+  first run. Sessions are not shared with the host: its database holds every
+  project's sessions and its login, and the host service keeps it open. To
+  move one session in, export it into the project folder and import it in the
+  container (the reverse works the same way); delete the file afterwards, it
+  holds the whole conversation:
+
+  ```bash
+  opencode session export ses_xxxx > session.json   # on the host, in $PWD
+  opensafe --shell
+  opencode session import session.json              # in the container
+  ```
 - Permissions: opencode has no auto mode, so the image's
   `/etc/opencode/opencode.json` allows every action. It loads after your own
   config, so its rule wins; `--allow-bypass` changes nothing.
