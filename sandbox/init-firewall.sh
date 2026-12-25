@@ -5,7 +5,7 @@
 #     so it can be edited without rebuilding the image.
 #   - Keeps a small hardcoded baseline (Anthropic API + GitHub meta ranges)
 #     so the container is usable even if the allowlist file is missing.
-#   - SANDBOX_STRICT=1 drops everything but the baseline: no allowlist, no
+#   - --strict drops everything but the baseline: no allowlist, no
 #     GitHub ranges, no outbound SSH, no host network, DNS only to the
 #     container's own resolvers, and IPv6 shut off.
 set -euo pipefail
@@ -15,7 +15,11 @@ LOG_PREFIX=firewall
 . /usr/local/lib/log.sh
 
 ALLOWLIST_FILE="${ALLOWLIST_FILE:-/etc/allowlist.txt}"
-STRICT="${SANDBOX_STRICT:-0}"
+# An argument, not an env var: sudo clears the environment.
+STRICT=0
+if [ "${1:-}" = "--strict" ]; then
+    STRICT=1
+fi
 
 # DNS to an arbitrary server is itself a way to send data out, so strict mode
 # pins it to the resolvers the container is configured to use.

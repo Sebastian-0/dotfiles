@@ -22,7 +22,11 @@ if [ "${SANDBOX_ALLOW_FULL_INTERNET:-0}" = "1" ]; then
     log_info "--allow-full-internet -- skipping the firewall, all egress is open"
 else
     log_info "applying firewall..."
-    sudo /usr/local/bin/init-firewall.sh
+    FIREWALL_ARGS=()
+    if [ "${SANDBOX_STRICT:-0}" = "1" ]; then
+        FIREWALL_ARGS+=(--strict)
+    fi
+    sudo /usr/local/bin/init-firewall.sh "${FIREWALL_ARGS[@]}"
 fi
 
 mkdir -p "$CLAUDE_DIR"
