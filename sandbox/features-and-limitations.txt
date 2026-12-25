@@ -33,7 +33,7 @@
   binaries. No real container run has confirmed it boots and connects.
 
 ## State and config
-- /workspace/claude-host is not itself a mount -- only the individual entries
+- /workspace/agent-host is not itself a mount -- only the individual entries
   (settings.json, CLAUDE.md, skills, plugins, hooks, statusline) are ro binds.
   The directory is writable, so files can be created there, but they are
   ephemeral and nothing links them in.

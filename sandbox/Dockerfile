@@ -20,7 +20,7 @@ USER root
 #   - sudo: bootstrap invokes the firewall script as root
 #   - git: worktree operations and general use inside the sandbox
 #   - python3/pip/pipx/ripgrep: common tooling users want when running scripts
-#   - tmux/ncurses-term: claude runs in tmux so a shell can open beside it.
+#   - tmux/ncurses-term: the agent runs in tmux so a shell can open beside it.
 #   - tzdata: without it the TZ that launch.sh passes is ignored and the clock
 #     shows UTC.
 #   - nodejs/npm: needed for claude-code; pulled from NodeSource for a newer
@@ -68,7 +68,7 @@ COPY remap-user.sh /usr/local/bin/remap-user.sh
 RUN chmod +x /usr/local/bin/remap-user.sh \
     && /usr/local/bin/remap-user.sh "$SANDBOX_USER" "$HOST_UID" "$HOST_GID"
 
-RUN mkdir -p /workspace/claude-host \
+RUN mkdir -p /workspace/agent-host \
         "/home/$SANDBOX_USER/.claude" \
         "/home/$SANDBOX_USER/.config/gh" \
     && chown -R "$SANDBOX_USER:$SANDBOX_USER" /workspace \
@@ -81,23 +81,25 @@ RUN mkdir -p /usr/local/share/npm-global \
 
 # Sourced, not executed -- hence lib/ and no chmod below.
 COPY log.sh /usr/local/lib/log.sh
+COPY agents/ /usr/local/lib/sandbox-agents/
 
 # Firewall script is owned by root, but the runtime user needs passwordless
 # sudo to run it from bootstrap.sh (same pattern as Anthropic's reference
 # devcontainer).
 COPY init-firewall.sh /usr/local/bin/init-firewall.sh
 COPY bootstrap.sh /usr/local/bin/bootstrap.sh
-COPY run-claude.sh /usr/local/bin/run-claude.sh
+COPY run-agent.sh /usr/local/bin/run-agent.sh
 COPY tmux.conf /etc/claudesafe/tmux.conf
+COPY sandbox-prompt.md /etc/claudesafe/sandbox-prompt.md
 COPY xclip-shim.py /usr/local/bin/xclip
-RUN chmod +x /usr/local/bin/init-firewall.sh /usr/local/bin/bootstrap.sh /usr/local/bin/run-claude.sh /usr/local/bin/xclip \
+RUN chmod +x /usr/local/bin/init-firewall.sh /usr/local/bin/bootstrap.sh /usr/local/bin/run-agent.sh /usr/local/bin/xclip \
     && printf '%s\n' \
         "$SANDBOX_USER ALL=(root) NOPASSWD: /usr/local/bin/init-firewall.sh" \
         "$SANDBOX_USER ALL=(root) NOPASSWD: /usr/bin/apt, /usr/bin/apt-get, /usr/bin/dpkg, /usr/bin/pip, /usr/bin/pip3" \
         > /etc/sudoers.d/sandbox-user \
     && chmod 0440 /etc/sudoers.d/sandbox-user
 
-# Without a UTF-8 locale tmux draws claude's non-ASCII glyphs as underscores.
+# Without a UTF-8 locale tmux draws the agent's non-ASCII glyphs as underscores.
 ENV LANG=C.UTF-8
 ENV CLAUDE_CONFIG_DIR=/home/${SANDBOX_USER}/.claude
 ENV PATH=/usr/local/share/npm-global/bin:$PATH

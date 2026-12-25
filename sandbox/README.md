@@ -24,7 +24,7 @@ permission checks entirely.
   make one yourself (`cp -r`, `git worktree`, etc.) and `cd` there first.
 - Mounts individual items from your host `~/.claude/` (settings.json,
   CLAUDE.md, statusline-command.sh, skills, plugins, agents, commands)
-  read-only at `/workspace/claude-host/` and symlinks them into the
+  read-only at `/workspace/agent-host/` and symlinks them into the
   container's `~/.claude/` so behavior matches your host Claude.
 - Mounts `~/.claude/projects/<project>` read-write, so Claude's memory and
   sessions for the current folder are shared with the host.
@@ -219,7 +219,7 @@ ignore the file and allow only Claude Code's endpoints, use `--strict`.
 - `~/.config/gh` (the sandbox uses its own `gh` identity in `claude-gh`)
 - `~/.ssh` and your personal SSH key (the sandbox uses its own dedicated key;
   only that key's agent socket is forwarded in, never any key material)
-- Anything outside `$PWD` and the read-only claude-host mounts
+- Anything outside `$PWD` and the read-only agent-host mounts
 - The Docker socket (no docker-in-docker) unless `--allow-docker` is passed
 - Clipboard text. Clipboard *images* are readable, see Usage
 
