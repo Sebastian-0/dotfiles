@@ -20,14 +20,18 @@ ALLOWLIST_FILE="${ALLOWLIST_FILE:-/etc/allowlist.txt}"
 # Usage: init-firewall.sh <agent> [--strict]
 # Runs as root, so the agent name must not reach the path unchecked.
 AGENT="${1:-}"
+AGENT_PROFILE="/usr/local/lib/sandbox-agents/$AGENT.sh"
 case "$AGENT" in
-    claude | opencode) ;;
-    *)
-        log_error "unknown agent: '$AGENT'"
+    "" | *[!a-z]*)
+        log_error "invalid agent name: '$AGENT'"
         exit 1
         ;;
 esac
-. "/usr/local/lib/sandbox-agents/$AGENT.sh"
+if [ ! -f "$AGENT_PROFILE" ]; then
+    log_error "unknown agent: '$AGENT'"
+    exit 1
+fi
+. "$AGENT_PROFILE"
 
 STRICT=0
 if [ "${2:-}" = "--strict" ]; then
@@ -122,10 +126,6 @@ else
     fi
 fi
 
-# Baseline domains: what the agent itself talks to. In strict mode, the only
-# ones allowed; otherwise $ALLOWLIST_FILE adds to them.
-baseline=("${AGENT_DOMAINS[@]}")
-
 extra=()
 if [ "$STRICT" = "1" ]; then
     log_info "strict mode -- ignoring $ALLOWLIST_FILE"
@@ -140,7 +140,9 @@ else
     log_warn "no $ALLOWLIST_FILE found; using baseline only"
 fi
 
-for domain in "${baseline[@]}" "${extra[@]}"; do
+# AGENT_DOMAINS is what the agent itself talks to. In strict mode, the only
+# domains allowed; otherwise $ALLOWLIST_FILE adds to them.
+for domain in "${AGENT_DOMAINS[@]}" "${extra[@]}"; do
     log_info "resolving $domain..."
     ips=$(dig +noall +answer +time=3 +tries=1 A "$domain" | awk '$4 == "A" {print $5}')
     if [ -z "$ips" ]; then

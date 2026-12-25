@@ -20,6 +20,10 @@ AGENT_DOMAINS=(
 )
 AGENT_CHECK_URL="https://opencode.ai"
 
+agent_host_mounts() {
+    :
+}
+
 # opencode has no auto mode; /etc/opencode/opencode.json allows every action.
 agent_command() {
     if [ "${SANDBOX_ALLOW_BYPASS:-0}" = "1" ]; then

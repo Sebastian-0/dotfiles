@@ -84,7 +84,6 @@ RUN mkdir -p /usr/local/share/npm-global \
 
 # Sourced, not executed -- hence lib/ and no chmod below.
 COPY log.sh /usr/local/lib/log.sh
-COPY agents/ /usr/local/lib/sandbox-agents/
 
 # Firewall script is owned by root, but the runtime user needs passwordless
 # sudo to run it from bootstrap.sh (same pattern as Anthropic's reference
@@ -93,9 +92,6 @@ COPY init-firewall.sh /usr/local/bin/init-firewall.sh
 COPY bootstrap.sh /usr/local/bin/bootstrap.sh
 COPY run-agent.sh /usr/local/bin/run-agent.sh
 COPY tmux.conf /etc/claudesafe/tmux.conf
-COPY sandbox-prompt.md /etc/claudesafe/sandbox-prompt.md
-# The system config loads after the user's, so its rules win.
-COPY opencode-system.json /etc/opencode/opencode.json
 COPY xclip-shim.py /usr/local/bin/xclip
 RUN chmod +x /usr/local/bin/init-firewall.sh /usr/local/bin/bootstrap.sh /usr/local/bin/run-agent.sh /usr/local/bin/xclip \
     && printf '%s\n' \
@@ -119,6 +115,12 @@ RUN npm config set prefix /usr/local/share/npm-global \
 RUN npm install -g @opencode/cli@${OPENCODE_VERSION}
 
 RUN gh extension install github/gh-stack
+
+# After the install layers, so editing a profile doesn't rerun them.
+COPY agents/ /usr/local/lib/sandbox-agents/
+COPY sandbox-prompt.md /etc/claudesafe/sandbox-prompt.md
+# The system config loads after the user's, so its rules win.
+COPY opencode-system.json /etc/opencode/opencode.json
 
 # launch.sh overrides this with the project's host path (-w).
 WORKDIR /workspace

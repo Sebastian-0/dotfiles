@@ -62,7 +62,7 @@ STRICT=0
 ALLOW_DOCKER=0
 ALLOW_BYPASS=0
 ALLOW_FULL_INTERNET=0
-CLAUDE_ARGS=()
+AGENT_ARGS=()
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -83,7 +83,7 @@ while [ $# -gt 0 ]; do
             ;;
         --)
             shift
-            CLAUDE_ARGS+=("$@")
+            AGENT_ARGS+=("$@")
             break
             ;;
         -h | --help)
@@ -92,7 +92,7 @@ while [ $# -gt 0 ]; do
             awk 'NR > 2 && !/^#/ { exit } NR > 2' "$SCRIPT"
             exit 0
             ;;
-        *) CLAUDE_ARGS+=("$1") ;;
+        *) AGENT_ARGS+=("$1") ;;
     esac
     shift
 done
@@ -355,9 +355,7 @@ if git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
     esac
 fi
 
-if declare -F agent_host_mounts > /dev/null; then
-    agent_host_mounts
-fi
+agent_host_mounts
 
 # Mount individual host config items read-only into /workspace/agent-host/.
 # bootstrap.sh links these into the agent's config dir.
@@ -439,4 +437,4 @@ fi
 
 log_info "starting container ($RUN_IMAGE)..."
 exec docker run "${DOCKER_ARGS[@]}" "$RUN_IMAGE" \
-    /usr/local/bin/bootstrap.sh "${CLAUDE_ARGS[@]}"
+    /usr/local/bin/bootstrap.sh "${AGENT_ARGS[@]}"

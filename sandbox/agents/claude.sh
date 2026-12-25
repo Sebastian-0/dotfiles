@@ -33,7 +33,7 @@ AGENT_CHECK_URL="https://api.anthropic.com"
 agent_host_mounts() {
     local slug host_dir
     slug="${WORKSPACE_SRC//[^A-Za-z0-9]/-}"
-    host_dir="$HOME/.claude/projects/$slug"
+    host_dir="$AGENT_HOST_CONFIG/projects/$slug"
     mkdir -p "$host_dir"
     DOCKER_ARGS+=(-v "$host_dir:$CONTAINER_HOME/.claude/projects/$slug")
 }
@@ -42,12 +42,16 @@ agent_host_mounts() {
 # silently. --allow-dangerously-skip-permissions makes bypass available to
 # switch to mid-session without enabling it up front.
 agent_command() {
-    AGENT_CMD=(claude --permission-mode auto)
+    local permission_args=(--permission-mode auto)
     if [ "${SANDBOX_ALLOW_BYPASS:-0}" = "1" ]; then
         log_info "--allow-bypass -- starting with all permission checks off"
-        AGENT_CMD=(claude --allow-dangerously-skip-permissions --dangerously-skip-permissions)
+        permission_args=(--allow-dangerously-skip-permissions --dangerously-skip-permissions)
     fi
-    AGENT_CMD+=(--append-system-prompt "$(cat /etc/claudesafe/sandbox-prompt.md)" "$@")
+    AGENT_CMD=(
+        claude "${permission_args[@]}"
+        --append-system-prompt "$(cat /etc/claudesafe/sandbox-prompt.md)"
+        "$@"
+    )
 }
 
 agent_is_noninteractive() {
