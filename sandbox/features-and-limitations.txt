@@ -81,8 +81,8 @@
   no sync step. Works whether or not $PWD is a git repo.
 - Default-deny egress firewall applied at boot from allowlist.txt, which is
   mounted fresh each run -- adding a domain needs no rebuild.
-- The firewall self-verifies before claude starts (example.com must fail,
-  api.anthropic.com must succeed, and under --strict github.com must fail), so a
+- The firewall self-verifies before the agent starts (example.com must fail,
+  the agent's AGENT_CHECK_URL must succeed, and under --strict github.com must fail), so a
   ruleset that silently did not apply fails closed.
 - Three egress tiers: --strict (Claude Code's own endpoints only), default
   (baseline + allowlist + GitHub's published ranges), --allow-full-internet.
