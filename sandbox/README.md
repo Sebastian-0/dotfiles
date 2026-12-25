@@ -1,9 +1,11 @@
-# `claudesafe` -- sandboxed Claude Code
+# `claudesafe` -- sandboxed Claude Code (and opencode)
 
 Run Claude Code in a Docker container so it can install packages, run scripts,
 and edit files freely -- without the host being at risk. The session starts in
 auto mode, so genuinely risky calls still surface; pass `--allow-bypass` to skip
 permission checks entirely.
+
+`opensafe` runs [opencode](#opencode-opensafe) in the same sandbox instead.
 
 ## What it does
 
@@ -106,11 +108,11 @@ Three ways to supply the base:
 ## Install
 
 ```bash
-./install.sh            # symlinks launch.sh to ~/.local/bin/claudesafe
+./install.sh            # symlinks launch.sh to ~/.local/bin/{claudesafe,opensafe}
 ```
 
 This also installs bash completion for the flags (as
-`~/.local/share/bash-completion/completions/claudesafe`); it scrapes them from
+`~/.local/share/bash-completion/completions/{claudesafe,opensafe}`); it scrapes them from
 `launch.sh`'s usage header, so new flags complete on their own.
 
 Open a new shell (or `source ~/.bashrc`). The first `claudesafe` invocation
@@ -129,6 +131,7 @@ claudesafe --allow-docker            # expose the host Docker socket (DANGEROUS)
 claudesafe --allow-bypass            # skip all permission checks
 claudesafe --allow-full-internet     # skip the firewall (DANGEROUS)
 claudesafe -p "do the thing"         # unrecognized args go to `claude`
+opensafe                             # interactive opencode, same flags
 ```
 
 Claude runs in tmux with the prefix `C-Space`: `C-Space c` opens a shell in
@@ -200,6 +203,25 @@ re-enter with `--strict` for the part where Claude chews on untrusted input.
 
 `--strict` and `--allow-full-internet` are mutually exclusive; `--allow-docker`
 is allowed but warned about, since the host daemon can undo the whole thing.
+
+## opencode (`opensafe`)
+
+`opensafe` is `launch.sh` under another name: same image (it has both agents),
+same flags, firewall, gh volume and SSH key. What differs:
+
+- Config: items from `~/.config/opencode/` (`opencode.json(c)`, `AGENTS.md`,
+  `rules.md`, `cli.json`, `skills`, `agents`, `commands`, `plugins`) are
+  mounted read-only and linked into the container's `~/.config/opencode/`.
+  `service.json` is not: it holds the host service's password.
+- State: the `opencode-data` volume at `~/.local/share/opencode` holds the
+  login and the session database. Log in to OpenCode Zen with `/connect` on
+  first run. Sessions are not shared with the host.
+- Permissions: opencode has no auto mode, so the image's
+  `/etc/opencode/opencode.json` allows every action. It loads after your own
+  config, so its rule wins; `--allow-bypass` changes nothing.
+- Firewall baseline and `--strict`: `opencode.ai` (Zen, login, updates),
+  `models.dev` (model catalog), `registry.npmjs.org`.
+- Non-interactive: `opensafe run "..."` skips tmux.
 
 ## Customizing the allowlist
 

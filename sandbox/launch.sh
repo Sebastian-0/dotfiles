@@ -1,9 +1,12 @@
 #!/bin/bash
-# `claudesafe` -- launch Claude Code in the sandbox container.
+# `claudesafe` / `opensafe` -- launch Claude Code or opencode in the sandbox.
+#
+# The name it is invoked by picks the agent; both take the same flags.
 #
 # Bind-mounts the current directory ($PWD) at the same path inside the
 # container, so paths and project memories match the host. Claude runs in
-# auto mode, so it still classifies each tool call. The firewall + named state volume + container
+# auto mode, so it still classifies each tool call; opencode has no such mode
+# and is allowed everything. The firewall + named state volume + container
 # isolation bound the blast radius. Files the agent creates/edits land
 # directly in $PWD on the host.
 #
@@ -16,6 +19,7 @@
 #
 # Usage:
 #   claudesafe [<claude args>]       # unrecognized args go to the agent
+#   opensafe [<opencode args>]       # the same, running opencode
 #   claudesafe --shell               # drop to bash inside the container
 #   claudesafe --fresh               # use a per-session agent state volume
 #   claudesafe --rebuild             # force rebuild of the image
@@ -23,7 +27,7 @@
 #   claudesafe --ssh-unlock          # create/unlock the optional sandbox SSH key, then exit
 #   claudesafe --strict              # block everything but the agent's own endpoints
 #   claudesafe --allow-docker        # expose the host Docker socket (DANGEROUS)
-#   claudesafe --allow-bypass        # run Claude with all permission checks off
+#   claudesafe --allow-bypass        # run Claude with all permission checks off (opencode always is)
 #   claudesafe --allow-full-internet # skip the firewall entirely (DANGEROUS)
 #   claudesafe --help                # print this header
 set -euo pipefail
@@ -34,6 +38,7 @@ SCRIPT="$(readlink -f "$0")"
 SANDBOX_DIR="$(dirname "$SCRIPT")"
 
 case "$(basename "$0")" in
+    opensafe) AGENT=opencode ;;
     *) AGENT=claude ;;
 esac
 . "$SANDBOX_DIR/agents/$AGENT.sh"

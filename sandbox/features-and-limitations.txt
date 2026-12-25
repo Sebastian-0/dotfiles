@@ -66,6 +66,13 @@
   a permission prompt nobody is there to answer.
 
 
+- opensafe: the opencode config dir in the container is not a volume, so
+  settings opencode writes there (e.g. from its settings dialog) are lost, or
+  fail with EROFS for the read-only items like cli.json.
+- opensafe has only been exercised with a stub docker; no real container run
+  has confirmed opencode starts and logs in.
+
+
 # Features
 
 ## Isolation

@@ -21,7 +21,7 @@ ALLOWLIST_FILE="${ALLOWLIST_FILE:-/etc/allowlist.txt}"
 # Runs as root, so the agent name must not reach the path unchecked.
 AGENT="${1:-}"
 case "$AGENT" in
-    claude) ;;
+    claude | opencode) ;;
     *)
         log_error "unknown agent: '$AGENT'"
         exit 1
